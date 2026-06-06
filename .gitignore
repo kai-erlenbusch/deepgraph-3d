@@ -1,0 +1,31 @@
+# Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Editor
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Backend Build
+backend/build/
+backend/duckdb/
+backend/extension-ci-tools/
+*.dll
+*.exe
+*.duckdb_extension
+*.pdb
+*.exp
+*.lib
+
+# Data
+frontend/public/data/
+*.parquet
+*.feather
+*.bin

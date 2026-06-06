@@ -1,62 +1,62 @@
-# Deepgraph WebGPU 🌌
+# Deepgraph 3D 🌌
 
-Deepgraph is a high-performance, WebGPU-accelerated point cloud and scatterplot rendering engine designed for massive datasets. Inspired by architectures like Nomic Deepscatter and the PubMed Landscape, Deepgraph uses cutting-edge hardware-accelerated shaders and streaming binary formats to render hundreds of thousands of data points at 60 FPS directly in the browser.
+Deepgraph 3D is a high-performance, true Out-of-Core, WebGPU-accelerated point cloud and scatterplot rendering engine designed for massive datasets. Built as the architectural successor to Nomic Deepscatter, Deepgraph 3D combines a highly optimized DuckDB C++ backend with a cutting-edge Three.js Shading Language (TSL) frontend to seamlessly stream and render hundreds of millions of 3D data points directly in the browser at 60 FPS.
 
 ## 🚀 Features
 
-- **WebGPU Powered:** Built on the cutting-edge Three.js Shading Language (TSL) and WebGPU backend, offloading all calculation and blending math directly to the GPU.
-- **Hardware-level Anti-Aliasing:** Utilizes GPU hardware derivatives (`fwidth`) to guarantee perfect 1-pixel soft edges regardless of zoom level, entirely eliminating pixelation and blockiness.
-- **Deepscatter Architecture ("North Star"):** 
-  - **Pre-multiplied Alpha Blending:** Prevents massive point clusters from blowing out to pure white.
-  - **Microscopic Point Sizing:** Dynamically locks point sizes to exact physical screen pixels (e.g. 1.4px).
-  - **Stochastic Sub-pixel Dithering:** Employs TSL `hash()` and probabilistic `Discard` to simulate sub-8-bit opacities, allowing you to perfectly resolve delicate topological "cracks" and voids in dense UMAP embeddings.
-- **Quadtree Streaming:** Engineered to stream and decode Apache Arrow binary files over the network asynchronously using Web Workers.
-- **Interactive Spatial Indexing:** Uses bounding boxes and quadtree logic to only load and render tiles that intersect with the current camera view.
+### Backend (DuckDB C++ Extension)
+- **Out-of-Core Baking Engine**: Processes multi-billion point datasets seamlessly by flushing fixed-memory chunks directly to binary tile streams (`.bin`).
+- **Recursive Spatial Partitioning**: Computes exact Level 0 bounding boxes and builds a multi-level Octree (for 3D data) or Quadtree (for 2D data).
+- **Intelligent Subsampling (LOD)**: Retains ~20% of points at the parent level while recursively pushing 80% to children, establishing continuous, artifact-free Level of Detail.
+- **Tree Map Generation (`index.json`)**: Pre-computes exact bounding volumes and tile indices for the frontend, eliminating the HTTP 404 storms associated with sparse 3D point data.
+- **Blistering Performance**: Leverages pure C++11 and DuckDB's internal `FlatVector` columnar engine for minimal overhead mapping.
+
+### Frontend (WebGPU + TSL)
+- **Seamless Octree Streaming**: An intelligent `TileManager` autonomously streams spatial chunks while culling parent nodes once children are loaded—completely preventing Z-fighting and overdraw.
+- **Hardware-level Anti-Aliasing**: Utilizes GPU hardware derivatives (`fwidth`) to guarantee perfect 1-pixel soft edges regardless of zoom level, entirely eliminating pixelation and blockiness.
+- **1x1 Pixel WebGPU Picking**: Replaces heavy full-screen render targets with an ultra-efficient 1x1 picking texture powered by `camera.setViewOffset()` for zero-lag mouse hover detection.
+- **Deepscatter Rendering Architecture**:
+  - **Microscopic Point Sizing**: Dynamically locks point sizes to exact physical screen pixels (e.g., 1.4px to 4.0px based on zoom).
+  - **Stochastic Sub-pixel Dithering**: Employs TSL `hash()` and probabilistic `Discard` to simulate sub-8-bit opacities, allowing you to perfectly resolve delicate topological "cracks" and voids.
+- **Instant 2D/2.5D Mode Switching**: Smoothly flattens millions of points to a 2D plane on the GPU instantaneously without shader recompilation.
 
 ## 🛠️ Technology Stack
 
-- **Framework:** Vite + TypeScript
+- **Backend:** C++11, DuckDB Extension API, CMake
+- **Frontend:** Vite + TypeScript
 - **Rendering:** Three.js (`three/webgpu` + `three/tsl`)
-- **Data Format:** Apache Arrow (IPC format)
-- **Concurrency:** Dedicated Web Workers for off-main-thread Arrow decoding
+- **Data Format:** Interleaved 16-byte Binary Buffers `[X(4), Y(4), Z(4), RGBA(4)]`
 
 ## 💻 Local Development
 
 ### Prerequisites
 - Node.js (v18+)
+- CMake & MSVC (Windows) or GCC/Clang (Linux/Mac)
 - A modern browser with **WebGPU enabled** (Chrome 113+, Edge 113+, Firefox Nightly, or Safari 18+).
 
-### Setup
-
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/kai-erlenbusch/deepgraph.git
-   cd deepgraph
+### 1. Backend Build & Data Generation
+1. Compile the DuckDB extension:
+   ```cmd
+   cd backend
+   configure_and_build.bat
    ```
+2. Generate your massive spatial tree using the custom DuckDB table function:
+   ```cmd
+   build\release\Release\duckdb.exe -unsigned -c ".read test_bake.sql"
+   ```
+   *This will generate a hierarchical tree of binary tiles and an `index.json` directly into `../frontend/public/data/`.*
 
-2. **Install dependencies:**
-   ```bash
+### 2. Frontend Development
+1. Install dependencies:
+   ```cmd
+   cd ../frontend
    npm install
    ```
-
-3. **Start the development server:**
-   ```bash
+2. Start the Vite server:
+   ```cmd
    npm run dev
    ```
    The application will be available at `http://localhost:5173`.
-
-### Building for Production
-```bash
-npm run build
-```
-
-## 🗺️ Architecture Overview
-Deepgraph is split into a modular, multi-threaded pipeline:
-
-1. **`Renderer.ts`:** Manages the WebGPU context, orthographic camera scaling, and continuous render loops. It broadcasts real-time physical screen metrics (Device Pixel Ratio, World-Units-per-Pixel) to the shaders.
-2. **`TileManager.ts`:** Handles the spatial Quadtree indexing. It detects when the camera pan/zooms into new bounding box territories and requests raw Arrow binary data.
-3. **`ArrowWorker.ts`:** A dedicated Web Worker that parses the Apache Arrow binary files from the network and extracts them into typed `Float32Array` buffers (Positions, Colors, etc.) to prevent main-thread UI stalling.
-4. **`main.ts` (TSL Engine):** The heart of the visualization. An `InstancedMesh` with a `MeshBasicNodeMaterial` entirely rewritten in Three.js Shading Language to handle custom Pre-multiplied Blending, fwidth derivatives, and stochastic sub-pixel dithering.
 
 ## 📄 License
 MIT License
